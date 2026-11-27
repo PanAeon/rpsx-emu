@@ -1,3 +1,5 @@
+use std::collections::BinaryHeap;
+
 use arrayvec::ArrayVec;
 
 use crate::{ gpu::VideoStandard, scheduler::Event::CDRomResultIrq};
@@ -16,7 +18,7 @@ pub struct TimerInterrupt {
     pub toggle: bool,
 }
 
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Debug)]
 pub enum Event {
     VBlankStart,
     VBlankEnd,
@@ -27,7 +29,7 @@ pub enum Event {
     CDRomResultIrq(u8),
     SerialSend,
     DsrOff,
-    Dma,
+    Dma(u8),
     LightGun(u16, u16, u16),
 }
 
@@ -40,16 +42,29 @@ impl Event {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
 pub struct Task {
     cycle: u64,
     event: Event,
     repeat: Option<u64>
 }
 
+impl Ord for Task {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.cycle.cmp(&other.cycle).reverse()
+    }
+}
+
+impl PartialOrd for Task {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
 pub struct Scheduler {
-    tasks: ArrayVec<Task, 32>,
+    tasks: BinaryHeap<Task>,
+    // tasks: ArrayVec<Task, 32>,
     pub cycle: u64,
 }
 //  we have a problem: 668*735/2172 = 226.049.... gpu is not in sync
@@ -74,10 +89,10 @@ impl Scheduler {
     //
     // }
     pub fn get_next_event(&mut self) -> Option<Event> {
-        if self.cycle < self.tasks.first()?.cycle {
+        if self.cycle < self.tasks.peek()?.cycle {
             return None;
         }
-        let task = self.tasks.remove(0);
+        let task = self.tasks.pop().expect("something");
 
         if let Some(cycles) = task.repeat {
             self.schedule(task.event.clone(), cycles, Some(cycles))
@@ -107,13 +122,19 @@ impl Scheduler {
     // }
 
     pub fn schedule(&mut self, event: Event, cycles: u64, repeat: Option<u64>) {
-        self.unschedule(&event);
+        // self.unschedule(&event);
 
         let cycle = self.cycle + cycles;
 
-        let pos = self.tasks.iter().position(|e| e.cycle > cycle)
-            .unwrap_or(self.tasks.len());
-        self.tasks.insert(pos, Task { cycle, event, repeat });
+        // let pos = self.tasks.iter().position(|e| e.cycle > cycle)
+        //     .unwrap_or(self.tasks.len());
+        self.tasks.push( Task { cycle, event, repeat });
+    }
+
+    pub fn schedule_absolute(&mut self, event: Event, cycle: u64, repeat: Option<u64>) {
+        // let pos = self.tasks.iter().position(|e| e.cycle > cycle)
+        //     .unwrap_or(self.tasks.len());
+        self.tasks.push( Task { cycle , event, repeat });
     }
 
     pub fn advance(&mut self, num_cycles: u64) {

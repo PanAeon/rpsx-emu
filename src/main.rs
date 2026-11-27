@@ -1183,6 +1183,11 @@ impl State {
         // }
         cdrom::CDRom::tick(&mut self.system, 2 * num_cycles);
         self.system.scheduler.advance(2 * num_cycles); // 40???
+            if self.system.dma.cpu_wait_cycles > 0 {
+                let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
+                println!("advancing: {}", cycles);
+                self.system.scheduler.advance(cycles);
+            }
         // crate::timers::Timers::update_value(&mut self.system, 0);
         // crate::timers::Timers::update_value(&mut self.system, 1);
         // crate::timers::Timers::update_value(&mut self.system, 2);
@@ -1203,7 +1208,8 @@ impl State {
             // return;
         }
         loop {
-            if let Some(event) = self.system.scheduler.get_next_event() {
+            while let Some(event) = self.system.scheduler.get_next_event() {
+                // println!("event: {:?}",event);
                 match event {
                     scheduler::Event::SpuTick => {
                         Spu::clock(&mut self.system);
@@ -1265,7 +1271,8 @@ impl State {
                         // self.update_vertex_buffer_if_needed(w, h, false);
                         if self.audio_sender.len() > 5 * 735 {
                             // 2.5 * 735
-                            break;
+                            // break;
+                            return;
                         }
                     }
                     scheduler::Event::HBlankStart => {
@@ -1288,7 +1295,7 @@ impl State {
                     }
                     scheduler::Event::SerialSend => Sio::process_serial_send(&mut self.system),
                     scheduler::Event::DsrOff => self.system.sio.turn_dsr_off(),
-                    scheduler::Event::Dma => dma::dma_event(&mut self.system),
+                    scheduler::Event::Dma(port) => dma::dma_event(&mut self.system, port),
                     scheduler::Event::LightGun(tick, first, last) => {
                         self.system.scheduler.unschedule_light_gun();
                         let Some(justifier) = self
@@ -1472,6 +1479,7 @@ impl State {
             self.system.scheduler.advance(2 * num_cycles); // 40???
             if self.system.dma.cpu_wait_cycles > 0 {
                 let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
+                // println!("advancing: {}", cycles);
                 self.system.scheduler.advance(cycles);
             }
             // if self.justifier {
@@ -2557,7 +2565,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
     env_logger::Builder::new()
         .filter_level(LevelFilter::Warn)
         .filter_module("rpsx_emu::cdrom", LevelFilter::Info)
-        .filter_module("rpsx_emu::mdec", LevelFilter::Debug)
+        // .filter_module("rpsx_emu::mdec", LevelFilter::Debug)
         .init();
     // env_logger::init();
 

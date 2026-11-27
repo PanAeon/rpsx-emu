@@ -77,11 +77,21 @@ pub fn store<T: Addressable>(system: &mut System, offset: u32, val: T) {
                     channel.set_block_control(partial_write(block, offset, val))
                 }
                 8 => {
-                    // println!("channel ctrl, channel: {}, ctrl: {:?}", major, ChanControl(val.as_u32()));
+                    // let was_active = channel.ctrl.start();
                     // println!("0b{:b}", val.as_u32());
                     channel.ctrl.0 = partial_write(channel.ctrl.0, offset, val);
+                    // if major == 0 || major == 1 {
+                    //     println!("channel ctrl, channel: {}, ctrl: {:?}", major, channel.ctrl);
+                    // }
+                    // let is_active = channel.ctrl.start();
+                    // if was_active & !is_active {
+                    //     channel.ctrl.set_start(true);
+                    // }
 
-                    maybe_schedule_process_dma(system);
+                    if channel.ctrl.start() {
+                        system.scheduler.schedule(Event::Dma(port as u8), 1, None);
+                    }
+                    // maybe_schedule_process_dma(system);
                     //set_channel_control(system, port, value),
                 }
                 _ => panic!("Unhandled DMA write at {:x} offset", offset),
@@ -90,7 +100,10 @@ pub fn store<T: Addressable>(system: &mut System, offset: u32, val: T) {
         }
         7 => {
             match minor {
-                0 => system.dma.dpcr.0 = partial_write(system.dma.dpcr.0, offset, val),
+                0 => {
+                    system.dma.dpcr.0 = partial_write(system.dma.dpcr.0, offset, val);
+                    maybe_schedule_process_dma(system);
+                }
                 4 => {
                     let mut new_dicr = InterruptReg(partial_write(system.dma.dicr.0, offset, val));
                     new_dicr.set_irq_flags(system.dma.dicr.irq_flags() & !new_dicr.irq_flags()); // write 1 to clear
@@ -126,7 +139,7 @@ pub fn partial_write<T: Addressable>(base: u32, addr: u32, value: T) -> u32 {
     }
 }
 fn maybe_schedule_process_dma(system: &mut System) {
-    if let Some(next_active_cycles) = system
+    if let Some((next_active_cycles, port)) = system
         .dma
         .channels
         .iter()
@@ -134,20 +147,27 @@ fn maybe_schedule_process_dma(system: &mut System) {
         .filter_map(|(i, chan)| {
             let port = Port::from_index(i as u8);
             (chan.ctrl.start() && system.dma.dpcr.channel_enabled(port))
-                .then_some(chan.next_active_cycles)
+                .then_some((chan.next_active_cycles, i))
         })
-        .min()
+        .min_by_key(|x| x.0)
     {
-        let schedule_cycles = std::cmp::max(
-            system.scheduler.cycle,
-            std::cmp::max(system.dma.global_next_active_cycles, next_active_cycles),
-        );
-        let cycles = schedule_cycles - system.scheduler.cycle;
-        system.scheduler.schedule(Event::Dma, cycles, None);
+        let cycles = //std::cmp::max(
+            // system.scheduler.cycle+1,
+            std::cmp::max(system.dma.global_next_active_cycles, next_active_cycles);
+        // );
+        // let cycles = schedule_cycles - system.scheduler.cycle;
+        system
+            .scheduler
+            .schedule_absolute(Event::Dma(port as u8), cycles, None);
     }
 }
 
-pub fn dma_event(system: &mut System) {
+pub fn dma_event(system: &mut System, i: u8) {
+    if system.scheduler.cycle < system.dma.global_next_active_cycles {
+        system.scheduler.schedule(Event::Dma(0), 1, None);
+        return;
+    }
+
     system.dma.cpu_wait_cycles = 0;
     for i in system.dma.dpcr.channels_in_priority_order() {
         let port = Port::from_index(i as u8);
@@ -156,7 +176,7 @@ pub fn dma_event(system: &mut System) {
         }
 
         let chan = &system.dma[port];
-        if !chan.ctrl.start() {
+        if !chan.ctrl.start() || chan.next_active_cycles > system.scheduler.cycle {
             continue;
         }
         match port {
@@ -247,40 +267,93 @@ fn set_channel_irq(system: &mut System, port: Port, is_full_transfer: bool) {
     }
 }
 
+fn transfer_block_to_ram(
+    system: &mut System,
+    port: Port,
+    mut read_fn: impl FnMut(&mut System) -> u32,
+) {
+    let channel = &system.dma[port];
+    let mut address = channel.maddr & !3;
+    let block_size = channel.block_size();
+    let addr_step = channel.addr_step();
+    for _ in 0..block_size {
+        let word = read_fn(system);
+        system.store(address, word);
+        address = address + addr_step;
+    }
+
+    let channel = &mut system.dma[port];
+    channel.maddr = address;
+    channel.block.count -= 1;
+}
+
+fn transfer_block_from_ram(
+    system: &mut System,
+    port: Port,
+    mut write_fn: impl FnMut(&mut System, u32),
+) {
+    let channel = &system.dma[port];
+    let mut address = channel.maddr & !3;
+    let block_size = channel.block_size();
+    let addr_step = channel.addr_step();
+    for _ in 0..block_size {
+        let word = system.load(address);
+        write_fn(system, word);
+
+        address = address.wrapping_add(addr_step);
+    }
+
+    let channel = &mut system.dma[port];
+    channel.maddr = address;
+    channel.block.count -= 1;
+}
+
 fn do_mdec_in(system: &mut System) -> u64 {
     let chan = &system.dma[Port::MdecIn];
     let block_size = chan.block_size();
-    let step = chan.addr_step();
+    // let step = chan.addr_step();
 
+    // println!("mdec in, block size: {}", block_size);
     if system.dma[Port::MdecIn].block.count == 0 {
         system.dma[Port::MdecIn].ctrl.reset_active();
+        println!("mdec in finished");
         return 0;
     }
 
-    while system.dma[Port::MdecIn].block.count > 0 {
-    for _ in 0..block_size {
-        let chan = &system.dma[Port::MdecIn];
-        let v = system.load::<u32>(chan.maddr);
-        let chan = &mut system.dma[Port::MdecIn];
-        chan.maddr = chan.maddr.wrapping_add(step);
-        system.mdec.store(0, v);
+    let mut boost = 2;
+    while system.dma[Port::MdecIn].block.count > 0 && boost > 0 {
+        transfer_block_from_ram(system, Port::MdecIn, |system, w| {
+            system.mdec.write_command(w)
+        });
+        boost -= 1;
     }
-    system.dma[Port::MdecIn].block.count -= 1;
-    }
-    if system.dma[Port::MdecIn].block.count == 0 {
-        system.dma[Port::MdecIn].ctrl.reset_active();
-    }
+
+    // while system.dma[Port::MdecIn].block.count > 0 {
+    // for _ in 0..block_size {
+    //     let chan = &system.dma[Port::MdecIn];
+    //     let v = system.load::<u32>(chan.maddr);
+    //     let chan = &mut system.dma[Port::MdecIn];
+    //     chan.maddr = chan.maddr.wrapping_add(step);
+    //     system.mdec.store(0, v);
+    // }
+    // system.dma[Port::MdecIn].block.count -= 1;
+    // }
+    // if system.dma[Port::MdecIn].block.count == 0 {
+    //     system.dma[Port::MdecIn].ctrl.reset_active();
+    // }
 
     let cpu_wait_cycles = block_size as u64 * 17 / 16;
 
     let chan = &mut system.dma[Port::MdecIn];
     chan.next_active_cycles = system.scheduler.cycle + cpu_wait_cycles;
+    // system.scheduler.schedule(Event::Dma(0), cpu_wait_cycles, None);
 
     cpu_wait_cycles
 }
 
 fn do_mdec_out(system: &mut System) -> u64 {
     let chan = &system.dma[Port::MdecOut];
+    // println!("do mdec out");
     // if !chan.ctrl.start() {
     //     return;
     // }
@@ -291,29 +364,38 @@ fn do_mdec_out(system: &mut System) -> u64 {
     //     return;
     // }
     let block_size = chan.block_size();
-    let step = chan.addr_step();
+    let block_count = system.dma[Port::MdecOut].block.count as u64;
+    // let step = chan.addr_step();
     if system.dma[Port::MdecOut].block.count == 0 {
-        system.dma[Port::MdecOut].ctrl.reset_active();
+        system.dma[Port::MdecOut].ctrl.set_start(false);
+        // system.dma[Port::MdecOut].ctrl.reset_active();
+        println!("mdec out finished, block size: {}", block_size);
         return 0;
     }
-
     while system.dma[Port::MdecOut].block.count > 0 {
-    for _ in 0..block_size {
-        let chan = &system.dma[Port::MdecOut];
-        let v = system.mdec.load::<u32>(0);
-        system.store::<u32>(chan.maddr, v);
-        let chan = &mut system.dma[Port::MdecOut];
-        chan.maddr = chan.maddr.wrapping_add(step);
+        transfer_block_to_ram(system, Port::MdecOut, |s| s.mdec.read_data());
     }
-    system.dma[Port::MdecOut].block.count -= 1;
-    }
+
+    // while system.dma[Port::MdecOut].block.count > 0 {
+    // for _ in 0..block_size {
+    //     let chan = &system.dma[Port::MdecOut];
+    //     let v = system.mdec.load::<u32>(0);
+    //     system.store::<u32>(chan.maddr, v);
+    //     let chan = &mut system.dma[Port::MdecOut];
+    //     chan.maddr = chan.maddr.wrapping_add(step);
+    // }
+    // system.dma[Port::MdecOut].block.count -= 1;
+    // }
     if system.dma[Port::MdecOut].block.count == 0 {
-        system.dma[Port::MdecOut].ctrl.reset_active();
+        system.dma[Port::MdecOut].ctrl.set_start(false);
+        // system.dma[Port::MdecOut].ctrl.reset_active();
     }
     let cpu_wait_cycles = block_size as u64 * 17 / 16;
     let chan = &mut system.dma[Port::MdecOut];
     chan.next_active_cycles = system.scheduler.cycle + cpu_wait_cycles + 256;
+    // chan.next_active_cycles = system.scheduler.cycle + cpu_wait_cycles;
 
+    // system.scheduler.schedule(Event::Dma(1), cpu_wait_cycles + 256, None);
     cpu_wait_cycles
 
     // set_channel_irq(system, Port::MdecOut, true);
@@ -778,7 +860,13 @@ impl Control {
             (1, self.mdecout_prio()),
             (0, self.mdecin_prio()),
         ];
-        priorities.sort_by(|a, b| a.1.cmp(&b.1));
+        priorities.sort_by(|a, b| {
+            self.channel_enabled(Port::from_index(a.0))
+                .cmp(&self.channel_enabled(Port::from_index(b.0)))
+                .reverse()
+                .then(a.1.cmp(&b.1))
+                .then(a.0.cmp(&b.0))
+        });
         let priorities = priorities.map(|x| x.0);
         priorities
     }

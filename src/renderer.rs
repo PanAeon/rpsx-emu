@@ -1,8 +1,5 @@
 use std::arch::x86_64::{
-    _mm256_add_epi32, _mm256_cmpeq_epi16, _mm256_cmpeq_epi32, _mm256_cmpgt_epi32,
-    _mm256_i32gather_epi32, _mm256_mullo_epi16, _mm256_mullo_epi32, _mm256_packus_epi32,
-    _mm256_set1_epi32, _mm256_shuffle_epi8, _mm256_slli_epi16, _mm256_slli_epi32,
-    _mm256_srli_epi32, _mm256_srlv_epi32, _mm256_sub_epi32,
+    _mm256_add_epi32, _mm256_cmpeq_epi16, _mm256_cmpeq_epi32, _mm256_cmpgt_epi32, _mm256_i32gather_epi32, _mm256_min_epi32, _mm256_mullo_epi16, _mm256_mullo_epi32, _mm256_packus_epi32, _mm256_set_epi8, _mm256_set1_epi32, _mm256_shuffle_epi8, _mm256_slli_epi16, _mm256_slli_epi32, _mm256_srli_epi32, _mm256_srlv_epi32, _mm256_sub_epi32,
 };
 use std::ops::{Deref, DerefMut};
 use std::{
@@ -1689,7 +1686,23 @@ unsafe fn read_4bpp_texture(vram: *mut u16, texture: &Texture, u: __m256i, v: __
 
         let vram_addr = _mm256_or_si256(_mm256_slli_epi32::<9>(vram_y), vram_x_words);
         let vram_shift = _mm256_slli_epi32::<2>(_mm256_and_si256(u, _mm256_set1_epi32(0x07)));
+        let max_mem = _mm256_set1_epi32((2 * 1024 * 512 / 4) - 1);
+        let vram_addr = _mm256_min_epi32(vram_addr, max_mem);
 
+
+        // let offsets: [i32;8] = std::mem::transmute(vram_addr);
+        // for o in offsets {
+        //     // println!("offset: 0x{:X}", o);
+        //     if o < 0 || o > 2 * 1024 * 512/4 {
+        //         println!("boom");
+        //         // println!("boom");
+        //         // println!("boom");
+        //         // println!("boom");
+        //         // std::thread::sleep_ms(1000);
+        //     }
+        //     // assert!(o < 2*1024*512, "invalid offset");
+        //     // assert!(o > 0, "invalid offset");
+        // }
         let vram_words = _mm256_i32gather_epi32::<4>(vram.cast::<i32>(), vram_addr);
         let clut_indices = _mm256_and_si256(
             _mm256_srlv_epi32(vram_words, vram_shift),

@@ -75,10 +75,10 @@ impl InterruptController {
     }
 
     pub fn set_dma(&mut self) {
-         if !self.status.dma() {
+         // if !self.status.dma() {
             self.int.set_dma(true);
             self.status.set_dma(true);
-         }
+         // }
     }
     pub fn set_spu(&mut self) {
          if !self.status.spu() {

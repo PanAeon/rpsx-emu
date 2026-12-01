@@ -869,7 +869,7 @@ impl State {
                 .then(|| cli.filename.expect("sideload binary to be present")),
             ctrl_pressed: false,
             negcon: cli.negcon,
-            use_interpreter:  cli.interpreter,
+            use_interpreter: cli.interpreter,
             scale,
             mouse1: cli.mouse1,
             mouse2: cli.mouse2,
@@ -1181,13 +1181,13 @@ impl State {
         self.interpreter.run_next_instruction(&mut self.system);
         // self.interpreter.check_for_tty_output();
         // }
-        cdrom::CDRom::tick(&mut self.system, 2 * num_cycles);
+        // cdrom::CDRom::tick(&mut self.system, 2 * num_cycles);
         self.system.scheduler.advance(2 * num_cycles); // 40???
-            if self.system.dma.cpu_wait_cycles > 0 {
-                let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
-                println!("advancing: {}", cycles);
-                self.system.scheduler.advance(cycles);
-            }
+        if self.system.dma.cpu_wait_cycles > 0 {
+            let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
+            println!("advancing: {}", cycles);
+            self.system.scheduler.advance(cycles);
+        }
         // crate::timers::Timers::update_value(&mut self.system, 0);
         // crate::timers::Timers::update_value(&mut self.system, 1);
         // crate::timers::Timers::update_value(&mut self.system, 2);
@@ -1208,10 +1208,11 @@ impl State {
             // return;
         }
         loop {
-            while let Some(event) = self.system.scheduler.get_next_event() {
+            while let Some((event, cycle)) = self.system.scheduler.get_next_event() {
                 // println!("event: {:?}",event);
                 match event {
                     scheduler::Event::SpuTick => {
+                        cdrom::CDRom::tick(&mut self.system, 768);
                         Spu::clock(&mut self.system);
                         // self.cpu.system.spu.clock();
                         // let spu = &mut self.cpu.system.spu;
@@ -1284,7 +1285,7 @@ impl State {
                         // self.cpu.system.gpu_sender.send(gpu::GpuMsg::ExitHSync).expect("ok");
                         self.system.gpu.exit_hsync();
                         timers::Timers::exit_hsync(&mut self.system);
-                        self.line_start_cycle = self.system.scheduler.cycle;
+                        self.line_start_cycle = cycle;//self.system.scheduler.cycle;
                         // println!(">>{}", self.system.scheduler.cycle % 2172 );
                     }
                     scheduler::Event::CDRomResultIrq(_resp) => {
@@ -1295,7 +1296,7 @@ impl State {
                     }
                     scheduler::Event::SerialSend => Sio::process_serial_send(&mut self.system),
                     scheduler::Event::DsrOff => self.system.sio.turn_dsr_off(),
-                    scheduler::Event::Dma(port) => dma::dma_event(&mut self.system, port),
+                    scheduler::Event::Dma => dma::dma_event(&mut self.system, cycle),
                     scheduler::Event::LightGun(tick, first, last) => {
                         self.system.scheduler.unschedule_light_gun();
                         let Some(justifier) = self
@@ -1375,6 +1376,12 @@ impl State {
                         );
                     }
                 }
+            }
+            if self.system.dma.cpu_wait_cycles > 0 {
+                let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
+                // println!("advancing: {}", cycles);
+                self.system.scheduler.advance(cycles);
+                // cdrom::CDRom::tick(&mut self.system, cycles);
             }
             // self.update_interpreter();
             if self.use_interpreter {
@@ -1475,13 +1482,14 @@ impl State {
             //     // self.interpreter.check_for_tty_output();
             // }
             // check_dynarec(pc, interpreter_pc, &self.cpu, &self.interpreter);
-            cdrom::CDRom::tick(&mut self.system, 2 * num_cycles);
+            // cdrom::CDRom::tick(&mut self.system, 2 * num_cycles);
             self.system.scheduler.advance(2 * num_cycles); // 40???
-            if self.system.dma.cpu_wait_cycles > 0 {
-                let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
-                // println!("advancing: {}", cycles);
-                self.system.scheduler.advance(cycles);
-            }
+            // if self.system.dma.cpu_wait_cycles > 0 {
+            //     let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
+            //     // println!("advancing: {}", cycles);
+            //     self.system.scheduler.advance(cycles);
+            //     cdrom::CDRom::tick(&mut self.system, cycles);
+            // }
             // if self.justifier {
             //     // TODO: check timers, it must work somehow..
             //     crate::timers::Timers::update_value(&mut self.system, 0);

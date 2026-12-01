@@ -3513,7 +3513,7 @@ pub static GP0_COMMANDS: [Command; 0x100] = [
     },
 ];
 
-#[derive(Serialize, Deserialize, Copy, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Copy, Clone, PartialEq, Eq, Debug)]
 pub enum VideoStandard {
     NTSC,
     PAL,

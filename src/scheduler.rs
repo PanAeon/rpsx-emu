@@ -29,7 +29,7 @@ pub enum Event {
     CDRomResultIrq(u8),
     SerialSend,
     DsrOff,
-    Dma(u8),
+    Dma,
     LightGun(u16, u16, u16),
 }
 
@@ -88,17 +88,17 @@ impl Scheduler {
     //     }
     //
     // }
-    pub fn get_next_event(&mut self) -> Option<Event> {
+    pub fn get_next_event(&mut self) -> Option<(Event, u64)> {
         if self.cycle < self.tasks.peek()?.cycle {
             return None;
         }
         let task = self.tasks.pop().expect("something");
 
         if let Some(cycles) = task.repeat {
-            self.schedule(task.event.clone(), cycles, Some(cycles))
+            self.schedule_absolute(task.event.clone(), task.cycle + cycles, Some(cycles))
         }
 
-        Some(task.event)
+        Some((task.event, task.cycle))
     }
 
     // pub fn next_event_budget(&mut self) -> u64 {
@@ -135,6 +135,31 @@ impl Scheduler {
         // let pos = self.tasks.iter().position(|e| e.cycle > cycle)
         //     .unwrap_or(self.tasks.len());
         self.tasks.push( Task { cycle , event, repeat });
+    }
+
+    pub fn min_or_push(&mut self, event: Event, cycle: u64) {
+        let Some(i) = self.tasks.iter().position(|e| e.event == event) else {
+            self.tasks.push( Task { cycle , event, repeat: None });
+            return;
+        };
+        let old_cycle = self.tasks.as_slice()[i].cycle;
+        if cycle < old_cycle {
+            self.tasks.retain(|x| x.event != event);
+            self.tasks.push( Task { cycle , event, repeat: None });
+        }
+    }
+
+    pub fn update_or_push(&mut self, event: Event, cycle: u64) {
+        self.tasks.retain(|x| x.event != event);
+        // let Some(i) = self.tasks.iter().position(|e| e.event == event) else {
+            self.tasks.push( Task { cycle , event, repeat: None });
+            // return;
+        // };
+        // let old_cycle = self.tasks.as_slice()[i].cycle;
+        // if cycle < old_cycle {
+            // self.tasks.retain(|x| x.event != event);
+            // self.tasks.push( Task { cycle , event, repeat: None });
+        // }
     }
 
     pub fn advance(&mut self, num_cycles: u64) {

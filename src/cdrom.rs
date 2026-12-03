@@ -1607,8 +1607,8 @@ impl CDRom {
 
             cdrom.last_sector_header.copy_from_slice(&sector[12..20]);
             cdrom.read_delay = match cdrom.mode.speed() {
-                Speed::Normal => CDROM_READ_DELAY_CYCLES,
-                Speed::Double => CDROM_READ_2X_DELAY_CYCLES,
+                Speed::Normal => CDROM_READ_DELAY_CYCLES * 8 /7 ,
+                Speed::Double => CDROM_READ_2X_DELAY_CYCLES * 8 /7 ,
             };
 
             if cdrom.xa.is_xa_audio_sector(&sector) {

@@ -122,7 +122,7 @@ impl Scheduler {
     // }
 
     pub fn schedule(&mut self, event: Event, cycles: u64, repeat: Option<u64>) {
-        // self.unschedule(&event);
+        self.unschedule(&event);
 
         let cycle = self.cycle + cycles;
 
@@ -132,6 +132,7 @@ impl Scheduler {
     }
 
     pub fn schedule_absolute(&mut self, event: Event, cycle: u64, repeat: Option<u64>) {
+        self.unschedule(&event);
         // let pos = self.tasks.iter().position(|e| e.cycle > cycle)
         //     .unwrap_or(self.tasks.len());
         self.tasks.push( Task { cycle , event, repeat });

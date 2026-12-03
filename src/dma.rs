@@ -1,4 +1,7 @@
-use std::{array, ops::{Index, IndexMut}};
+use std::{
+    array,
+    ops::{Index, IndexMut},
+};
 
 use crate::{
     scheduler::Event,
@@ -13,7 +16,6 @@ pub struct Dma {
     pub cpu_wait_cycles: u64,
     global_next_active_cycles: u64,
     channels_in_priority_order: [usize; 7],
-
 }
 
 impl IndexMut<Port> for Dma {
@@ -96,16 +98,26 @@ pub fn store<T: Addressable>(system: &mut System, offset: u32, val: T) {
                     //     channel.ctrl.set_start(true);
                     // }
 
-                        if port == Port::MdecIn {
-                            if channel.ctrl.start() {
+                    if port == Port::MdecIn {
+                        if channel.ctrl.start() {
                             println!("request mdecin");
                         } else {
                             println!("stop mdecin");
                         }
+                    }
+
+                    if port == Port::MdecOut {
+                        if channel.ctrl.start() {
+                            println!("request mdecout");
+                        } else {
+                            println!("stop mdecout");
                         }
+                    }
 
                     if channel.ctrl.start() {
-                        system.scheduler.min_or_push(Event::Dma, system.scheduler.cycle);
+                        system
+                            .scheduler
+                            .min_or_push(Event::Dma, system.scheduler.cycle);
                     }
                     // maybe_schedule_process_dma(system);
                     //set_channel_control(system, port, value),
@@ -172,15 +184,15 @@ fn maybe_schedule_process_dma(system: &mut System) {
             std::cmp::max(system.dma.global_next_active_cycles, next_active_cycles);
         // );
         // let cycles = schedule_cycles - system.scheduler.cycle;
-        system
-            .scheduler
-            .min_or_push(Event::Dma, cycles);
+        system.scheduler.min_or_push(Event::Dma, cycles);
     }
 }
 
 pub fn dma_event(system: &mut System, cycle: u64) {
     if cycle < system.dma.global_next_active_cycles {
-        system.scheduler.update_or_push(Event::Dma, system.dma.global_next_active_cycles);
+        system
+            .scheduler
+            .update_or_push(Event::Dma, system.dma.global_next_active_cycles);
         return;
     }
 
@@ -283,7 +295,7 @@ fn set_channel_irq(system: &mut System, port: Port, is_full_transfer: bool) {
         let prev_pending = system.dma.dicr.master_irq();
         system.dma.dicr.update_master_irq();
 
-        if system.dma.dicr.master_irq() & !prev_pending  {
+        if system.dma.dicr.master_irq() & !prev_pending {
             println!("dma interrupt {}", port as u8);
             system.irqctl.set_dma();
         }
@@ -346,10 +358,10 @@ fn do_mdec_in(system: &mut System, event_cycle: u64) -> u64 {
     // let mut boost = 2;
     // while system.dma[Port::MdecIn].block.count > 0 && boost > 0 {
     // while system.dma[Port::MdecIn].block.count > 0 {
-        transfer_block_from_ram(system, Port::MdecIn, |system, w| {
-            system.mdec.write_command(w)
-        });
-        // boost -= 1;
+    transfer_block_from_ram(system, Port::MdecIn, |system, w| {
+        system.mdec.write_command(w)
+    });
+    // boost -= 1;
     // }
 
     // while system.dma[Port::MdecIn].block.count > 0 {
@@ -366,7 +378,7 @@ fn do_mdec_in(system: &mut System, event_cycle: u64) -> u64 {
     //     system.dma[Port::MdecIn].ctrl.reset_active();
     // }
 
-    let cpu_wait_cycles =  block_size as u64 * 17 / 16;
+    let cpu_wait_cycles = block_size as u64 * 17 / 16;
 
     let chan = &mut system.dma[Port::MdecIn];
     chan.next_active_cycles = event_cycle + cpu_wait_cycles;
@@ -400,8 +412,8 @@ fn do_mdec_out(system: &mut System, event_cycle: u64) -> u64 {
     // let mut boost = 4;
     // while system.dma[Port::MdecOut].block.count > 0 && boost > 0{
     // while system.dma[Port::MdecOut].block.count > 0 {
-        transfer_block_to_ram(system, Port::MdecOut, |s| s.mdec.read_data());
-        // boost -= 1;
+    transfer_block_to_ram(system, Port::MdecOut, |s| s.mdec.read_data());
+    // boost -= 1;
     // }
 
     // while system.dma[Port::MdecOut].block.count > 0 {
@@ -418,7 +430,7 @@ fn do_mdec_out(system: &mut System, event_cycle: u64) -> u64 {
     //     system.dma[Port::MdecOut].ctrl.set_start(false);
     //     // system.dma[Port::MdecOut].ctrl.reset_active();
     // }
-    let cpu_wait_cycles = block_size as u64 * 17 / 16;
+    let cpu_wait_cycles = 1 * block_size as u64 * 17 / 16;
     let chan = &mut system.dma[Port::MdecOut];
     chan.next_active_cycles = event_cycle + cpu_wait_cycles + 256;
     // chan.next_active_cycles = system.scheduler.cycle + cpu_wait_cycles;
@@ -548,14 +560,14 @@ fn do_cdrom(system: &mut System) {
     match chan.ctrl.get_direction() {
         Direction::ToRam => {
             // for _ in 0..block_count {
-                for _ in 0..block_size {
-                    let v = system.cdrom.read_sector_data::<u32>();
-                    let chan = &system.dma[Port::CdRom];
-                    system.store(chan.maddr & !3, v);
-                    let chan = &mut system.dma[Port::CdRom];
-                    chan.maddr = chan.maddr.wrapping_add(addr_inc);
-                }
-                // set_channel_irq(system, Port::CdRom, false);
+            for _ in 0..block_size {
+                let v = system.cdrom.read_sector_data::<u32>();
+                let chan = &system.dma[Port::CdRom];
+                system.store(chan.maddr & !3, v);
+                let chan = &mut system.dma[Port::CdRom];
+                chan.maddr = chan.maddr.wrapping_add(addr_inc);
+            }
+            // set_channel_irq(system, Port::CdRom, false);
             // }
         }
         Direction::FromRam => {
@@ -1032,9 +1044,9 @@ bitfield::bitfield! {
     #[derive(Default, Serialize, Deserialize, Clone)]
     struct InterruptReg(u32);
     impl Debug;
-    // u8, irq_mode, _: 6,0;
+    u8, irq_mode, _: 6,0;
     bus_error, _: 15;
-    // u8, irq_mask, _: 22,16;
+    u8, irq_mask, _: 22,16;
     master_enable, _: 23;
     u8, irq_flags, set_irq_flags: 30,24;
     master_irq, set_master_irq: 31;
@@ -1045,13 +1057,13 @@ impl InterruptReg {
         let irq_pending = self.irq_flags() & self.irq_mask() != 0;
         self.set_master_irq(self.bus_error() || (self.master_enable() && irq_pending));
     }
-    pub fn irq_mask(&self) -> u8 {
-        ((self.0 >> 16) & 0x3F) as u8
-    }
+    // pub fn irq_mask(&self) -> u8 {
+    //     ((self.0 >> 16) & 0x3F) as u8
+    // }
 
-    pub fn irq_mode(&self) -> u8 {
-        (self.0 & 0x3F) as u8
-    }
+    // pub fn irq_mode(&self) -> u8 {
+    //     (self.0 & 0x3F) as u8
+    // }
     // pub fn irq_flags(&self) -> u8 {
     //     ((self.0 >> 24) & 0x3F) as u8
     // }

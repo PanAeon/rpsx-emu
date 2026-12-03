@@ -160,8 +160,8 @@ impl Timers {
         }
     }
 
-    pub fn enter_vsync(system: &mut System) {
-        Self::update_value(system, 1);
+    pub fn enter_vsync(system: &mut System, cycle: u64) {
+        Self::update_value(system, 1, cycle);
         system.timers.in_vsync = true;
         match system.timers.sync_mode(1) {
             SyncMode::ResetOnVSync | SyncMode::VSyncOnly => system.timers.timers[1].counter = 0,
@@ -176,8 +176,8 @@ impl Timers {
         }
     }
 
-    pub fn enter_hsync(system: &mut System) {
-        Self::update_value(system, 0);
+    pub fn enter_hsync(system: &mut System, cycle: u64) {
+        Self::update_value(system, 0, cycle);
         system.timers.hblanks += 1;
         system.timers.in_hsync = true;
         match system.timers.sync_mode(0) {
@@ -186,21 +186,21 @@ impl Timers {
         }
     }
 
-    pub fn exit_hsync(system: &mut System) {
+    pub fn exit_hsync(system: &mut System, cycle: u64) {
         system.timers.in_hsync = false;
         if system.timers.sync_mode(0) == SyncMode::StartOnNextLine {
             system.timers.timers[0].mode.set_sync_enabled(false)
         }
-        system.timers.timers[0].last_read = system.scheduler.cycle;
-        Self::reschedule_interrupt_if_needed(system, 0);
+        system.timers.timers[0].last_read = cycle;
+        Self::reschedule_interrupt_if_needed(system, 0, cycle);
     }
 
 
 
-    pub fn update_value(system: &mut System, which: usize) {
+    pub fn update_value(system: &mut System, which: usize, cycle: u64) {
 
         let timer =  &system.timers.timers[which];
-        let clock_delta = (system.scheduler.cycle - timer.last_read) as u32;
+        let clock_delta = (cycle - timer.last_read) as u32;
 
         match system.timers.sync_mode(which) {
             SyncMode::Paused => return,
@@ -239,7 +239,7 @@ impl Timers {
             }
         };
         let timer =  &mut system.timers.timers[which];
-        timer.last_read = system.scheduler.cycle - cycle_remainder as u64;
+        timer.last_read = cycle - cycle_remainder as u64;
 
         let timer =  &mut system.timers.timers[which];
         let old_counter = timer.counter as u64;
@@ -260,7 +260,7 @@ impl Timers {
         timer.counter = ((old_counter + delta64) % (reset64 + 1)) as u32;
     }
 
-    fn reschedule_interrupt_if_needed(system: &mut System, which: usize) {
+    fn reschedule_interrupt_if_needed(system: &mut System, which: usize, cycle: u64) {
         match system.timers.sync_mode(which) {
             SyncMode::Paused => return,
             SyncMode::PauseOnHSync if system.timers.in_hsync => return,
@@ -298,18 +298,19 @@ impl Timers {
             _ => unreachable!()
         };
 
-        system.scheduler.schedule(
+        system.scheduler.schedule_absolute(
             crate::scheduler::Event::Timer(TimerInterrupt {
                 which, toggle: timer.mode.irq_toggle()
             }),
-            cycles_till_irq,
+            cycle + cycles_till_irq,
             timer.mode.irq_repeat().then_some(cycles_till_irq_reset),
         );
 
 
     }
 
-    pub fn process_interrupt(system: &mut System, irq: TimerInterrupt) {
+    pub fn process_interrupt(system: &mut System, irq: TimerInterrupt, cycle: u64) {
+        Timers::update_value(system, irq.which, cycle);
         let timer = &mut system.timers.timers[irq.which];
         let set_irq = if irq.toggle {
             let prev = timer.mode.irq_disabled();
@@ -335,7 +336,7 @@ impl Timers {
 
 pub fn load<T: Addressable>(system: &mut System, offset: u32) -> T {
     let which = (offset >> 4) as usize;
-    Timers::update_value(system, which);
+    Timers::update_value(system, which, system.scheduler.cycle);
 
     let timer = &mut system.timers.timers[which];
     let v = match offset & 0xF {
@@ -349,7 +350,7 @@ pub fn load<T: Addressable>(system: &mut System, offset: u32) -> T {
 
 pub fn store<T: Addressable>(system: &mut System, offset: u32, v: T) {
     let which = (offset >> 4) as usize;
-    Timers::update_value(system, which);
+    Timers::update_value(system, which, system.scheduler.cycle);
     let timer = &mut system.timers.timers[which];
     match offset & 0xF {
         0 => timer.counter = v.as_u32(),
@@ -357,7 +358,7 @@ pub fn store<T: Addressable>(system: &mut System, offset: u32, v: T) {
         8 => timer.target = v.as_u32() as u16,
         _ => panic!("timer store for offset 0x{} unimplemented", offset),
     };
-    Timers::reschedule_interrupt_if_needed(system, which);
+    Timers::reschedule_interrupt_if_needed(system, which, system.scheduler.cycle);
 }
 
 const CLOCK_SOURCE_MATRIX: [[ClockSource; 4]; 3] = [

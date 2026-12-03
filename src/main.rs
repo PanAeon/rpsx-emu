@@ -1259,7 +1259,7 @@ impl State {
                         // if self.cpu.system.gpu.interrupt == false {
                         self.system.irqctl.set_vblank();
                         // }
-                        timers::Timers::enter_vsync(&mut self.system);
+                        timers::Timers::enter_vsync(&mut self.system, cycle);
                         // self.cpu.system.gpu_sender.send(gpu::GpuMsg::EnterVSync).expect("ok");
                         self.system.gpu.enter_vsync();
                     }
@@ -1279,12 +1279,12 @@ impl State {
                     scheduler::Event::HBlankStart => {
                         // self.cpu.system.gpu_sender.send(gpu::GpuMsg::EnterHSync).expect("ok");
                         self.system.gpu.enter_hsync();
-                        timers::Timers::enter_hsync(&mut self.system);
+                        timers::Timers::enter_hsync(&mut self.system, cycle);
                     }
                     scheduler::Event::HBlankEnd => {
                         // self.cpu.system.gpu_sender.send(gpu::GpuMsg::ExitHSync).expect("ok");
                         self.system.gpu.exit_hsync();
-                        timers::Timers::exit_hsync(&mut self.system);
+                        timers::Timers::exit_hsync(&mut self.system, cycle);
                         self.line_start_cycle = cycle;//self.system.scheduler.cycle;
                         // println!(">>{}", self.system.scheduler.cycle % 2172 );
                     }
@@ -1292,7 +1292,7 @@ impl State {
                         // cdrom::CDRom::process_response(&mut self.system, resp);
                     }
                     scheduler::Event::Timer(i) => {
-                        timers::Timers::process_interrupt(&mut self.system, i)
+                        timers::Timers::process_interrupt(&mut self.system, i, cycle)
                     }
                     scheduler::Event::SerialSend => Sio::process_serial_send(&mut self.system),
                     scheduler::Event::DsrOff => self.system.sio.turn_dsr_off(),
@@ -2573,7 +2573,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
     env_logger::Builder::new()
         .filter_level(LevelFilter::Warn)
         .filter_module("rpsx_emu::cdrom", LevelFilter::Info)
-        // .filter_module("rpsx_emu::mdec", LevelFilter::Debug)
+        .filter_module("rpsx_emu::mdec", LevelFilter::Debug)
         .init();
     // env_logger::init();
 

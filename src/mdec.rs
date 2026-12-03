@@ -445,7 +445,7 @@ impl Mdec {
             | 0x00040000
             | u32::from(self.decode_config.parameters_remaining.wrapping_sub(1));
 
-        log::debug!("MDEC status read: {value:08X}");
+        println!("MDEC status read: {value:08X}");
 
         value
     }

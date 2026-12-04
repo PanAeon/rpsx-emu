@@ -10,7 +10,7 @@ use crate::{
 pub fn save_state(idx: u32, system: &mut System) {
     let mut path = PathBuf::from("/home/vitalii/.config/rpsx-emu/saves");
 
-    let Some(serial) = system.cdrom.disk.as_ref().map(|x| x.serial.clone()).flatten() else {
+    let Some(serial) = system.cdrom.disc.as_ref().map(|x| x.serial.clone()).flatten() else {
         println!("Saves for games with no serial are not supported yet.");
         return;
     };
@@ -39,7 +39,7 @@ pub fn save_state(idx: u32, system: &mut System) {
 
 pub fn load_state(idx: u32, system: &mut System) {
     let mut path = PathBuf::from("/home/vitalii/.config/rpsx-emu/saves");
-    let Some(serial) = system.cdrom.disk.as_ref().map(|x| x.serial.clone()).flatten() else {
+    let Some(serial) = system.cdrom.disc.as_ref().map(|x| x.serial.clone()).flatten() else {
         println!("Loads for games with no serial are not supported yet.");
         return;
     };
@@ -87,10 +87,10 @@ pub fn load_state(idx: u32, system: &mut System) {
     system.irqctl = irqctl;
     system.scheduler = scheduler;
     system.timers = timers;
-    let cddata = system.cdrom.disk.take().unwrap();
+    let cddata = system.cdrom.disc.take().unwrap();
     system.cdrom = cdrom;
     // system.cdrom.disk.as_mut().unwrap().tracks = cddata.tracks;
-    system.cdrom.disk.as_mut().unwrap().cache = cddata.cache;
+    system.cdrom.disc.as_mut().unwrap().cache = cddata.cache;
     // system.cdrom.disk.as_mut().unwrap().serial = cddata.serial;
     // system.cdrom.disk.as_mut().unwrap().data = cddata.data;
     let p1 = system.sio.memcard1.path.clone();

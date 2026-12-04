@@ -284,7 +284,7 @@ impl System {
             // return println!("Unhandled write to TIMERS register {:x} = {:x}", offset, value.as_u32());
         }
         if let Some(offset) = map::CDROM.contains(address) {
-            return crate::cdrom::CDRom::store(self, offset, value);
+            return self.cdrom.store(offset, value);
             // return println!("Unhandled write to TIMERS register {:x} = {:x}", offset, value.as_u32());
         }
         if let Some(offset) = map::JOYSTICK.contains(address) {

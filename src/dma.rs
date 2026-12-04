@@ -557,13 +557,17 @@ fn do_cdrom(system: &mut System) {
     let block_size = chan.block_size();
     // let block_count = chan.block_count();
 
+    let mut bytes = [0; 4];
     match chan.ctrl.get_direction() {
         Direction::ToRam => {
             // for _ in 0..block_count {
             for _ in 0..block_size {
-                let v = system.cdrom.read_sector_data::<u32>();
+                for byte in &mut bytes {
+                    *byte = system.cdrom.read_data_fifo();
+                }
+                // let v = system.cdrom.read_data_fifo();
                 let chan = &system.dma[Port::CdRom];
-                system.store(chan.maddr & !3, v);
+                system.store(chan.maddr & !3, u32::from_le_bytes(bytes));
                 let chan = &mut system.dma[Port::CdRom];
                 chan.maddr = chan.maddr.wrapping_add(addr_inc);
             }

@@ -36,6 +36,7 @@ use gilrs::{Event, GamepadId, Gilrs};
 use std::{borrow::Cow, num::NonZeroU64};
 
 use crate::cdrom::CDRom;
+use crate::cdrom::Image;
 use crate::dynarec::Dynarec;
 use crate::gpu::DisplayDepth;
 use crate::save_state::load_state;
@@ -695,7 +696,8 @@ impl State {
         let mut cdrom = CDRom::new(if cli.sideload {
             None
         } else {
-            cli.filename.clone()
+            let image =  cli.filename.clone().map(|path| Image::new(path));
+                image
         });
         let video_standard = cdrom.get_region().get_video_standard();
         // let spu = spu::Spu::default();
@@ -1212,7 +1214,9 @@ impl State {
                 // println!("event: {:?}",event);
                 match event {
                     scheduler::Event::SpuTick => {
-                        cdrom::CDRom::tick(&mut self.system, 768);
+                        let System {cdrom, irqctl, ..} = self.system.as_mut().get_mut();
+                        cdrom.clock(irqctl);
+                        // cdrom::CDRom::tick(&mut self.system, 768);
                         Spu::clock(&mut self.system);
                         // self.cpu.system.spu.clock();
                         // let spu = &mut self.cpu.system.spu;

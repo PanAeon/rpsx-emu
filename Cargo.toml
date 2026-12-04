@@ -8,6 +8,7 @@ winit = { version = "*" }
 wgpu = "*"
 wgpu-profiler = "*"
 anyhow = "*"
+thiserror = "2.0.21"
 vek = "*"
 bytemuck = {version = "*", features = [ "derive" ] }
 bitfield = "*"

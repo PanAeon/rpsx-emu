@@ -70,6 +70,7 @@ pub fn load_cue(cue: Vec<Track>) -> Vec<crate::cdrom::Track> {
             end_sector: track_end,
             filename: track.filename,
             len: metadata.len(),
+            mode: track.track_type
         });
         absolute_sector = track_end; // TODO: why different?
     }

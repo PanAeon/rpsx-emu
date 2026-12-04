@@ -2823,6 +2823,7 @@ dependencies = [
  "serde_arrays",
  "serde_bytes",
  "target-lexicon",
+ "thiserror 2.0.21",
  "typetag",
  "userfaultfd",
  "vek",

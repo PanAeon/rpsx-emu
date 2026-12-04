@@ -1183,11 +1183,11 @@ impl State {
         // }
         // cdrom::CDRom::tick(&mut self.system, 2 * num_cycles);
         self.system.scheduler.advance(2 * num_cycles); // 40???
-        if self.system.dma.cpu_wait_cycles > 0 {
-            let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
-            println!("advancing: {}", cycles);
-            self.system.scheduler.advance(cycles);
-        }
+        // if self.system.dma.cpu_wait_cycles > 0 {
+        //     let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
+        //     println!("advancing: {}", cycles);
+        //     self.system.scheduler.advance(cycles);
+        // }
         // crate::timers::Timers::update_value(&mut self.system, 0);
         // crate::timers::Timers::update_value(&mut self.system, 1);
         // crate::timers::Timers::update_value(&mut self.system, 2);

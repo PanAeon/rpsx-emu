@@ -696,8 +696,8 @@ impl State {
         let mut cdrom = CDRom::new(if cli.sideload {
             None
         } else {
-            let image =  cli.filename.clone().map(|path| Image::new(path));
-                image
+            let image = cli.filename.clone().map(|path| Image::new(path));
+            image
         });
         let video_standard = cdrom.get_region().get_video_standard();
         // let spu = spu::Spu::default();
@@ -1195,6 +1195,7 @@ impl State {
         // crate::timers::Timers::update_value(&mut self.system, 2);
     }
     fn update(&mut self, _event_loop: &ActiveEventLoop) {
+        let mut end_frame = false;
         self.update_gamepad();
         if self.paused {
             // std::thread::sleep(Duration::from_millis(64));
@@ -1214,7 +1215,7 @@ impl State {
                 // println!("event: {:?}",event);
                 match event {
                     scheduler::Event::SpuTick => {
-                        let System {cdrom, irqctl, ..} = self.system.as_mut().get_mut();
+                        let System { cdrom, irqctl, .. } = self.system.as_mut().get_mut();
                         cdrom.clock(irqctl);
                         // cdrom::CDRom::tick(&mut self.system, 768);
                         Spu::clock(&mut self.system);
@@ -1277,7 +1278,7 @@ impl State {
                         if self.audio_sender.len() > 5 * 735 {
                             // 2.5 * 735
                             // break;
-                            return;
+                            end_frame = true;
                         }
                     }
                     scheduler::Event::HBlankStart => {
@@ -1289,7 +1290,7 @@ impl State {
                         // self.cpu.system.gpu_sender.send(gpu::GpuMsg::ExitHSync).expect("ok");
                         self.system.gpu.exit_hsync();
                         timers::Timers::exit_hsync(&mut self.system, cycle);
-                        self.line_start_cycle = cycle;//self.system.scheduler.cycle;
+                        self.line_start_cycle = cycle; //self.system.scheduler.cycle;
                         // println!(">>{}", self.system.scheduler.cycle % 2172 );
                     }
                     scheduler::Event::CDRomResultIrq(_resp) => {
@@ -1300,7 +1301,15 @@ impl State {
                     }
                     scheduler::Event::SerialSend => Sio::process_serial_send(&mut self.system),
                     scheduler::Event::DsrOff => self.system.sio.turn_dsr_off(),
-                    scheduler::Event::Dma => dma::dma_event(&mut self.system, cycle),
+                    scheduler::Event::Dma => {
+                        dma::dma_event(&mut self.system, cycle);
+                        if self.system.dma.cpu_wait_cycles > 0 {
+                            let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
+                            // println!("advancing: {}", cycles);
+                            self.system.scheduler.advance(cycles);
+                            // cdrom::CDRom::tick(&mut self.system, cycles);
+                        }
+                    }
                     scheduler::Event::LightGun(tick, first, last) => {
                         self.system.scheduler.unschedule_light_gun();
                         let Some(justifier) = self
@@ -1380,12 +1389,6 @@ impl State {
                         );
                     }
                 }
-            }
-            if self.system.dma.cpu_wait_cycles > 0 {
-                let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
-                // println!("advancing: {}", cycles);
-                self.system.scheduler.advance(cycles);
-                // cdrom::CDRom::tick(&mut self.system, cycles);
             }
             // self.update_interpreter();
             if self.use_interpreter {
@@ -1500,6 +1503,9 @@ impl State {
             //     crate::timers::Timers::update_value(&mut self.system, 1);
             //     crate::timers::Timers::update_value(&mut self.system, 2);
             // }
+            if end_frame {
+                break;
+            }
         }
         //     for _ in 0..200 {
         //         self.cpu.run_next_instruction();

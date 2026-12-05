@@ -138,10 +138,10 @@ fn run_prefetcher( reader: Arc<(Mutex<Reader>, Condvar)>) {
 
         let sector = reader.prefetch_next;
 
-        let next_sector = reader.prefetch_next + 0x930;
+        let next_sector = reader.prefetch_next + 1;//0x930;
         if reader.valid_sector(next_sector) {
             reader.prefetch_remaining -= 1; // halp! will blow out at the end of the disk..
-            reader.prefetch_next += 0x930;
+            reader.prefetch_next += 1;//0x930;
         } else {
             reader.prefetch_remaining = 0;
         }

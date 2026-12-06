@@ -33,8 +33,8 @@
 mod tables;
 
 // use crate::spu::adpcm;
-use serde::{Deserialize, Serialize};
 use proc_bitfield::bits;
+use serde::{Deserialize, Serialize};
 
 pub const FILTER_0_TABLE: [i32; 5] = [0, 60, 115, 98, 122];
 pub const FILTER_1_TABLE: [i32; 5] = [0, 0, -52, -55, -60];
@@ -62,7 +62,10 @@ struct ResampleRingBuffer {
 
 impl ResampleRingBuffer {
     fn new() -> Self {
-        Self { buffer: [0; 32], idx: 0 }
+        Self {
+            buffer: [0; 32],
+            idx: 0,
+        }
     }
 
     fn clear(&mut self) {
@@ -142,15 +145,30 @@ impl XaAdpcmState {
 
     pub fn decode_sector(&mut self, sector: &[u8]) {
         let coding_info = sector[19];
+        if coding_info == 0xFF {
+            self.adpcm_buffer_l.clear();
+            self.adpcm_buffer_r.clear();
+            self.output_buffer_l.clear();
+            self.output_buffer_r.clear();
+            self.output_idx = 0;
+            return;
+        }
         if coding_info != 0x00 && coding_info != 0x01 && coding_info != 0x04 && coding_info != 0x05
         {
             todo!("CD-XA ADPCM sector with coding info {coding_info:02X}");
         }
 
-        self.channel_mode =
-            if bits!(coding_info, 0) { ChannelMode::Stereo } else { ChannelMode::Mono };
+        self.channel_mode = if bits!(coding_info, 0) {
+            ChannelMode::Stereo
+        } else {
+            ChannelMode::Mono
+        };
 
-        self.sample_rate = if bits!(coding_info, 2) { SampleRate::Half } else { SampleRate::Normal };
+        self.sample_rate = if bits!(coding_info, 2) {
+            SampleRate::Half
+        } else {
+            SampleRate::Normal
+        };
 
         self.adpcm_buffer_l.clear();
         self.adpcm_buffer_r.clear();

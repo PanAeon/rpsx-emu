@@ -1395,6 +1395,9 @@ impl State {
             // self.update_interpreter();
             if self.use_interpreter {
                 self.call_interpreter();
+                if end_frame {
+                    break;
+                }
                 continue;
             }
 

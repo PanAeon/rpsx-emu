@@ -31,7 +31,7 @@ impl CDRom {
                 self.seek_location = Some(cd_time);
                 self.int3(&[stat!(self)]);
 
-                println!("Set seek location to {cd_time}");
+                log::debug!("Set seek location to {cd_time}");
             }
             None => {
                 self.int5(&[stat!(self, ERROR), status::INVALID_COMMAND]);

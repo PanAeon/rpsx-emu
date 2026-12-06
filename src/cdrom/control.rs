@@ -149,7 +149,7 @@ impl CDRom {
         self.drive_state =
             DriveState::Paused { time: self.drive_state.current_time(), int2_queued: false };
 
-        println!("Paused drive at {}", self.drive_state.current_time());
+        log::debug!("Paused drive at {}", self.drive_state.current_time());
 
         let cycles_till_second_response = 5 * self.drive_mode.speed.cycles_between_sectors();
         CommandState::GeneratingSecondResponse {

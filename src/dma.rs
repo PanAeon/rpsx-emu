@@ -152,7 +152,6 @@ pub fn load<T: Addressable>(system: &mut System, offset: u32) -> T {
 
 pub fn store<T: Addressable>(system: &mut System, offset: u32, val: T) {
     if offset == 0x76 {
-
          write_interrupt(system, (val.as_u32() << 16) | (system.dma.interrupt.read() & 0xFFFF));
         return;
     }

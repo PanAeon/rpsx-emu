@@ -1211,6 +1211,7 @@ impl State {
             // return;
         }
         loop {
+            let mut dma_cycles = 0;
             while let Some((event, cycle)) = self.system.scheduler.get_next_event() {
                 // println!("event: {:?}",event);
                 match event {
@@ -1306,7 +1307,7 @@ impl State {
                         if self.system.dma.cpu_wait_cycles > 0 {
                             let cycles = std::mem::take(&mut self.system.dma.cpu_wait_cycles);
                             // println!("advancing: {}", cycles);
-                            self.system.scheduler.advance(cycles);
+                            dma_cycles += cycles;
                             // cdrom::CDRom::tick(&mut self.system, cycles);
                         }
                     }
@@ -1390,6 +1391,7 @@ impl State {
                     }
                 }
             }
+            self.system.scheduler.advance(dma_cycles);
             // self.update_interpreter();
             if self.use_interpreter {
                 self.call_interpreter();
@@ -2582,8 +2584,9 @@ impl ApplicationHandler<State> for App {
 pub fn run(cli: Cli) -> anyhow::Result<()> {
     env_logger::Builder::new()
         .filter_level(LevelFilter::Warn)
-        .filter_module("rpsx_emu::cdrom", LevelFilter::Info)
-        .filter_module("rpsx_emu::mdec", LevelFilter::Debug)
+        // .filter_module("rpsx_emu::cdrom", LevelFilter::Info)
+        // .filter_module("rpsx_emu::mdec", LevelFilter::Trace)
+        // .filter_module("rpsx_emu::dma", LevelFilter::Debug)
         .init();
     // env_logger::init();
 

@@ -39,7 +39,7 @@ impl CDRom {
         self.drive_state =
             seek::determine_drive_state(self.drive_state, seek_location, SeekNextState::Read);
 
-        println!(
+        log::debug!(
             "Executed Read command at {seek_location}, drive state is {:?}",
             self.drive_state
         );

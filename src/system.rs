@@ -3,7 +3,7 @@ use serde::Serialize;
 
 use crate::{
     bios::Bios, block_cache::BlockCache, cdrom::CDRom, dma::{
-        self, Direction, Dma, Port, Step, Sync,
+        self,  Dma,   
     }, dynarec::Dynarec, gpu::Gpu, irq::InterruptController, mdec::{self, Mdec}, ram::Ram, scheduler::Scheduler, scratchpad::Scratchpad, sio::Sio, sio2::Sio2, spu::Spu, timers::Timers,
 };
 

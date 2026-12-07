@@ -2,9 +2,21 @@ use gilrs::Gilrs;
 use serde::Serialize;
 
 use crate::{
-    bios::Bios, block_cache::BlockCache, cdrom::CDRom, dma::{
-        self,  Dma,   
-    }, dynarec::Dynarec, gpu::Gpu, irq::InterruptController, mdec::{self, Mdec}, ram::Ram, scheduler::Scheduler, scratchpad::Scratchpad, sio::Sio, sio2::Sio2, spu::Spu, timers::Timers,
+    bios::Bios,
+    block_cache::BlockCache,
+    cdrom::CDRom,
+    dma::{self, Dma},
+    dynarec::Dynarec,
+    gpu::Gpu,
+    irq::InterruptController,
+    mdec::Mdec,
+    ram::Ram,
+    scheduler::Scheduler,
+    scratchpad::Scratchpad,
+    sio::Sio,
+    sio2::Sio2,
+    spu::Spu,
+    timers::Timers,
 };
 
 pub mod map {
@@ -112,12 +124,12 @@ pub struct System {
     #[serde(skip)]
     pub block_cache: BlockCache,
 
-    memctrl: [u32;9],
+    memctrl: [u32; 9],
     ram_size: u32,
     cache_control: u32,
 
     #[serde(skip)]
-    pub gilrs: Option<Gilrs>
+    pub gilrs: Option<Gilrs>,
 }
 
 const REGION_MASK: [u32; 8] = [
@@ -166,9 +178,9 @@ impl System {
             gpu,
             block_cache,
             gilrs: None,
-            memctrl: [0;9],
+            memctrl: [0; 9],
             cache_control: 0,
-            ram_size: 0
+            ram_size: 0,
         }
     }
     pub fn load<T: Addressable>(&mut self, addr: u32) -> T {
@@ -196,7 +208,7 @@ impl System {
         }
         if let Some(offset) = map::DMA.contains(address) {
             // println!("DMA read32 {:x}", addr);
-            return dma::load(self, offset)
+            return dma::load(self, offset);
         }
         if let Some(offset) = map::SCRATCHPAD.contains(address) {
             return self.scratchpad.load(offset);
@@ -241,7 +253,7 @@ impl System {
             if T::width() != AccessWidth::Word {
                 panic!("Unhandled read from CACHE_CONTROL register")
             }
-            return T::from_u32(self.cache_control)
+            return T::from_u32(self.cache_control);
         }
         // if address >= 0xfffff000 {
         //     println!("Unhandled read from ??? address {:x}", address);
@@ -258,7 +270,7 @@ impl System {
             panic!("unaligned store{:?} address: {:08x}", T::width(), address)
         }
         if let Some(offset) = map::RAM.contains(address) {
-            return self.ram.store( offset, value);
+            return self.ram.store(offset, value);
         }
         if let Some(offset) = map::GPU.contains(address) {
             // gpu::store(self, offset, value);
@@ -288,7 +300,7 @@ impl System {
             // return println!("Unhandled write to TIMERS register {:x} = {:x}", offset, value.as_u32());
         }
         if let Some(offset) = map::JOYSTICK.contains(address) {
-            return crate::sio::Sio::store(self,  offset, value);
+            return crate::sio::Sio::store(self, offset, value);
             // println!("Unhandled write to Joystick register {:x}", addr);
             // return;
         }
@@ -321,7 +333,6 @@ impl System {
             }
             self.cache_control = value.as_u32();
             return;
-            
         }
         if let Some(offset) = map::IRQ_CONTROL.contains(address) {
             return self.irqctl.store(offset, value);
@@ -344,7 +355,12 @@ impl System {
         // }
 
         println!("regs: {:?}\n", self.cpu.regs);
-        panic!("Unhandled store{:?} address: {:08x}; pc: 0x{:x}", T::width(), address, self.cpu.regs.pc)
+        panic!(
+            "Unhandled store{:?} address: {:08x}; pc: 0x{:x}",
+            T::width(),
+            address,
+            self.cpu.regs.pc
+        )
     }
 
     // pub fn set_channel_control(&mut self, port: Port, value: u32) {
@@ -401,7 +417,7 @@ impl System {
     //     self.do_dma_block(port, cycles)
     // }
     // }
-/*    pub fn run_channel(&mut self, port: Port, cycles: u64) {
+    /*    pub fn run_channel(&mut self, port: Port, cycles: u64) {
         self.dma.channel_mut(port).clock_counter += cycles;
         let channel = self.dma.channel(port);
         let direction = channel.direction();
@@ -496,7 +512,7 @@ impl System {
                     self.ram.store::<u32>((cur_addr.wrapping_add(offset)) & 0x1f_fffc, v);
                     read_delay
                 };
-                
+
                 self.dma.channel_mut(port).clock_counter -= delay;
 
                 self.dma.channel_mut(port).curr_addr = 0xff_ffff
@@ -548,7 +564,7 @@ impl System {
             }
         }
 
-        
+
     if self.dma.channel_mut(port).clock_counter > 0 {
         self.dma.channel_mut(port).clock_counter = 0;
     }
@@ -695,73 +711,8 @@ impl System {
     }*/
 }
 
-#[derive(serde::Serialize, serde::Deserialize, Copy, Clone)]
-struct ChannelControl(u32);
 
-impl ChannelControl {
-    fn new(v: u32) -> ChannelControl {
-        ChannelControl(v)
-    }
 
-    fn get(self) -> u32 {
-        self.0
-    }
-
-    /// Returns true if the 'enable' bit is set
-    fn is_enabled(self) -> bool {
-        self.0 & (1 << 24) != 0
-    }
-
-    /// Clear the enable bit
-    fn disable(&mut self) {
-        self.0 &= !(1 << 24);
-    }
-
-    /// Returns true if the 'start' bit is set
-    fn is_started(self) -> bool {
-        self.0 & (1 << 28) != 0
-    }
-
-    /// Returns true if transfer is from RAM to device, false otherwise
-    fn is_from_ram(self) -> bool {
-        self.0 & 1 != 0
-    }
-
-    fn sync_mode(self) -> SyncMode {
-        match (self.0 >> 9) & 3 {
-            0 => SyncMode::Manual,
-            1 => SyncMode::Request,
-            2 => SyncMode::LinkedList,
-            _ => unimplemented!("Unknown DMA sync mode"),
-        }
-    }
-
-    fn is_chopped(self) -> bool {
-        self.0 & (1 << 8) != 0
-    }
-
-    fn is_backwards(self) -> bool {
-        self.0 & (1 << 1) != 0
-    }
-
-    /// Called when the channel is stopped
-    fn stop(&mut self) {
-        // Clear enabled bit
-        self.0 &= !(1 << 24);
-        // Clear start/trigger bit
-        self.0 &= !(1 << 28);
-    }
-}
-
-#[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq, Clone, Copy, Debug)]
-pub enum SyncMode {
-    /// Transfer starts when the CPU writes to the Trigger bit and transfers everything at once
-    Manual = 0,
-    /// Sync blocks to DMA requests
-    Request = 1,
-    /// Used to transfer GPU command lists
-    LinkedList = 2,
-}
 
 pub extern "C" fn store_word(system_ptr: *mut System, addr: u32, val: u32) {
     let system = unsafe { system_ptr.as_mut().expect("ok") };

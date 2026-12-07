@@ -1,7 +1,6 @@
-use log::{error, info, warn};
+use log::{error, info};
 
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
 
 mod cdtime;
 mod result;
@@ -30,14 +29,12 @@ use std::{array, cmp};
 use proc_bitfield::bits;
 
 
-use arrayvec::ArrayVec;
 
 use crate::cd_cache::CdCache;
-use crate::cdrom_xa::XaState;
 use crate::gpu::VideoStandard;
 // use crate::cdxa::{self, AdpcmHistory, HighResResampler, LowResResampler, decode_audio_sector};
 use crate::iso9660;
-use crate::system::{Addressable, System};
+use crate::system::{Addressable};
 
 pub const SECTOR_SIZE: u64 = 0x930;
 
@@ -162,31 +159,31 @@ impl Image {
     }
 
 
-    pub fn seek(&mut self, sectors: u64) {
-        self.read_head = sectors;
-    }
+    // pub fn seek(&mut self, sectors: u64) {
+    //     self.read_head = sectors;
+    // }
     // pub fn seek_location(&mut self, mins: u8, secs: u8, sect: u8) {
     //     let sectors = ((mins as usize) * 75 * 60) + ((secs as usize) * 75) + (sect as usize);
     //     self.read_head = sectors * SECTOR_SIZE;
     // }
 
-    pub fn read_sector_raw_at(&mut self, lba: u64) -> Option<Vec<u8>> {
-        self.cache
-            .as_mut()
-            .unwrap()
-            .read_sector(lba)
-            .map(|x| x.to_vec())
-    }
-    pub fn advance_sector(&mut self) -> Option<Vec<u8>> {
-        let start = self.read_head;
-        self.read_head += 1;
-        self.cache
-            .as_mut()
-            .unwrap()
-            .read_sector(start)
-            .map(|x| x.to_vec())
-        // self.data[start..self.read_head].to_vec()
-    }
+    // pub fn read_sector_raw_at(&mut self, lba: u64) -> Option<Vec<u8>> {
+    //     self.cache
+    //         .as_mut()
+    //         .unwrap()
+    //         .read_sector(lba)
+    //         .map(|x| x.to_vec())
+    // }
+    // pub fn advance_sector(&mut self) -> Option<Vec<u8>> {
+    //     let start = self.read_head;
+    //     self.read_head += 1;
+    //     self.cache
+    //         .as_mut()
+    //         .unwrap()
+    //         .read_sector(start)
+    //         .map(|x| x.to_vec())
+    //     // self.data[start..self.read_head].to_vec()
+    // }
 
     pub fn find_track_by_time(&self, time: CdTime) -> Option<Track> {
         let absolute_time = time.to_frames() as u64;

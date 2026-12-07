@@ -1,15 +1,9 @@
 use cpal::traits::StreamTrait;
 use gilrs::Axis;
-use gilrs::ff::BaseEffect;
-use gilrs::ff::BaseEffectType;
-use gilrs::ff::EffectBuilder;
-use gilrs::ff::Replay;
-use gilrs::ff::Ticks;
 use log::LevelFilter;
 use log::info;
 use serde::Deserialize;
 use serde::Serialize;
-use wgpu::hal::vulkan::conv::map_filter_mode;
 use wgpu_profiler::GpuProfiler;
 use winit::window::CustomCursor;
 // use env_logger::fmt::style::Color;
@@ -19,8 +13,6 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::thread::current;
-use std::time::Duration;
 use wgpu::util::DeviceExt;
 use winit::keyboard::Key;
 use winit::{
@@ -41,13 +33,11 @@ use crate::dynarec::Dynarec;
 use crate::gpu::DisplayDepth;
 use crate::save_state::load_state;
 use crate::save_state::save_state;
-use crate::sio::Dualshock;
 use crate::sio::GunCon;
 use crate::sio::Justifier;
 use crate::sio::Sio;
 use crate::spu::Spu;
 use crate::system::System;
-use crate::timers::ClockSource;
 
 mod audio;
 mod bios;
@@ -73,8 +63,6 @@ mod timers;
 mod adpcm;
 mod block_cache;
 mod cd_cache;
-mod cdrom_xa;
-mod cdxa;
 mod cue;
 mod dummy_renderer;
 mod dynarec;
@@ -1217,7 +1205,10 @@ impl State {
                 match event {
                     scheduler::Event::SpuTick => {
                         let System { cdrom, irqctl, .. } = self.system.as_mut().get_mut();
-                        cdrom.clock(irqctl);
+                        let res = cdrom.clock(irqctl);
+                        if let Err(cdrom_error) = res {
+                            panic!("cdrom error! {}", cdrom_error);
+                        }
                         // cdrom::CDRom::tick(&mut self.system, 768);
                         Spu::clock(&mut self.system);
                         // self.cpu.system.spu.clock();
@@ -1840,8 +1831,8 @@ impl State {
             let vsensitivity = 1.8;
             let hdeadzone = 0.009;
             let vdeadzone = 0.005;
-            let h = ((dx / width as f64) * hsensitivity);
-            let v = ((dy / height as f64) * vsensitivity);
+            let h = (dx / width as f64) * hsensitivity;
+            let v = (dy / height as f64) * vsensitivity;
             let h = if h.abs() < hdeadzone { 0.0 } else { h };
             let v = if v.abs() < vdeadzone { 0.0 } else { v };
             let h = h.mul(127.5) as i8 as u8;

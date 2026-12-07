@@ -1,8 +1,7 @@
 use std::collections::BinaryHeap;
 
-use arrayvec::ArrayVec;
 
-use crate::{ gpu::VideoStandard, scheduler::Event::CDRomResultIrq};
+use crate::{ gpu::VideoStandard };
 use serde::{Deserialize, Serialize};
 
 pub const NTSC_LINE_DURATION: u64 = 2172; // in cpu cycles NTSC, 263 scanlines per frame
@@ -34,12 +33,12 @@ pub enum Event {
 }
 
 impl Event {
-    pub fn is_cdrom(&self) -> bool {
-        match self {
-            CDRomResultIrq(_) => true,
-            _ => false
-        }
-    }
+    // pub fn is_cdrom(&self) -> bool {
+    //     match self {
+    //         CDRomResultIrq(_) => true,
+    //         _ => false
+    //     }
+    // }
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Eq)]

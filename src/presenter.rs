@@ -153,5 +153,3 @@ pub fn create_draw_pipeline(
     (pipeline, draw_texture, vertex_buffer, texture_bind_group)
 }
 
-fn update_offscreen_texture() {
-}

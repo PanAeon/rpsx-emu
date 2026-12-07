@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+/*use serde::{Deserialize, Serialize};
 
 use crate::{adpcm::decode_xa_block, cdrom::Image};
 
@@ -337,3 +337,4 @@ pub fn parse_subheader(sector: &Vec<u8>) -> Subheader {
         codinginfo: CodingInfo(sector[19]),
     }
 }
+*/

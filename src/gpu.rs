@@ -1,6 +1,5 @@
 use crossbeam::channel::{Receiver, Sender};
 use std::{
-    fmt::Display,
     sync::{Arc, Mutex},
     thread::JoinHandle,
 };
@@ -599,7 +598,6 @@ impl Gpu {
         // self.draw_rectangle_textured::<SEMI_TRANS, BLEND>(v, side, color, clut, [_u, _v]);
     }
 
-    // FIXME: merge everything...
     pub fn gp0_poly_mono<const QUAD: bool, const SEMI_TRANS: bool>(&mut self) {
         let color = Colour::from_gp0(self.gp0_command[0]);
         let v0 = Self::gp0_vertex(self.gp0_command[1]);
@@ -1389,8 +1387,8 @@ impl Gpu {
         let height_shift = y_shift;
 
         let display_width = (horizontal_visible_end - horizontal_visible_start) / dot_clock_divider;
-        let display_height =
-            (vertical_visible_end.saturating_sub(vertical_visible_start)) << height_shift;
+        let _display_height =
+             (vertical_visible_end.saturating_sub(vertical_visible_start)) << height_shift;
 
         // determine number of pixels outputted from vram
         let horizontal_display_ticks = if horizontal_display_end < horizontal_display_start {
@@ -1428,7 +1426,7 @@ impl Gpu {
         display_vram_width = display_vram_width.min(display_width - display_origin_left);
 
         if vertical_display_start >= vertical_visible_start {
-            display_origin_top = (vertical_display_start - vertical_visible_start);
+            display_origin_top = vertical_display_start - vertical_visible_start;
             display_vram_top = self.display_vram_y_start;
         } else {
             display_origin_top = 0;
@@ -1437,7 +1435,9 @@ impl Gpu {
                 % VRAM_HEIGHT;
         }
 
-        let mut display_vram_height = 0;
+        let _ = display_origin_top;
+
+        let display_vram_height ;
         if vertical_display_end <= vertical_visible_end {
             display_vram_height = (vertical_display_end
                 - vertical_display_end.min(vertical_display_start.max(vertical_visible_start)))
@@ -1460,10 +1460,10 @@ impl Gpu {
         )
     }
 
-    pub fn get_crt_vram_source_rect(&self) {
-        let sx = self.display_vram_x_start;
-        let sy = self.display_vram_y_start;
-    }
+    // pub fn get_crt_vram_source_rect(&self) {
+    //     let sx = self.display_vram_x_start;
+    //     let sy = self.display_vram_y_start;
+    // }
 
     pub fn render_fb(
         &self,
@@ -1842,14 +1842,14 @@ impl Colour {
         Colour { r, g, b, m: 0 }
     }
 
-    pub fn from_u16(pixel: u16) -> Self {
-
-        let r = convert_5bit_to_8bit(pixel & 0x1F);
-        let g = convert_5bit_to_8bit((pixel >> 5) & 0x1F);
-        let b = convert_5bit_to_8bit((pixel >> 10) & 0x1F);
-        let m = (pixel >> 15) as u8;
-        Colour { r, g, b, m }
-    }
+    // pub fn from_u16(pixel: u16) -> Self {
+    //
+    //     let r = convert_5bit_to_8bit(pixel & 0x1F);
+    //     let g = convert_5bit_to_8bit((pixel >> 5) & 0x1F);
+    //     let b = convert_5bit_to_8bit((pixel >> 10) & 0x1F);
+    //     let m = (pixel >> 15) as u8;
+    //     Colour { r, g, b, m }
+    // }
     pub fn from_bytes(msb: u8, lsb: u8) -> Self {
         let pixel = u16::from_le_bytes([lsb, msb]);
 

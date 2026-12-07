@@ -505,62 +505,62 @@ impl Mdec {
     // }
 }
 
-bitfield::bitfield! {
-    #[derive(Serialize, Deserialize, Clone)]
-    pub struct Status(u32);
-    impl Debug;
-    _, set_data_out_fifo_empty: 31;
-    _, set_data_in_fifo_full: 30;
-    _, set_command_busy: 29;
-    dma_in_request, set_dma_in_request: 28;
-    dma_out_request, set_dma_out_request: 27;
-    from into Depth, output_depth, set_output_depth: 26,25;
-    output_signed, set_output_signed: 24;
-    output_bit15, set_output_bit15: 23;
-    _, set_cmd_data_out: 26,23;
-    current_block, set_current_block: 18,16;
-    u16, params_remaining, set_params_remaining: 15,0; // words remaining minus 1
-}
+// bitfield::bitfield! {
+//     #[derive(Serialize, Deserialize, Clone)]
+//     pub struct Status(u32);
+//     impl Debug;
+//     _, set_data_out_fifo_empty: 31;
+//     _, set_data_in_fifo_full: 30;
+//     _, set_command_busy: 29;
+//     dma_in_request, set_dma_in_request: 28;
+//     dma_out_request, set_dma_out_request: 27;
+//     from into Depth, output_depth, set_output_depth: 26,25;
+//     output_signed, set_output_signed: 24;
+//     output_bit15, set_output_bit15: 23;
+//     _, set_cmd_data_out: 26,23;
+//     current_block, set_current_block: 18,16;
+//     u16, params_remaining, set_params_remaining: 15,0; // words remaining minus 1
+// }
 
-impl Status {
-    pub fn dec_params_remaining(&mut self) {
-        self.set_params_remaining(self.params_remaining() - 1);
-    }
-}
+// impl Status {
+//     pub fn dec_params_remaining(&mut self) {
+//         self.set_params_remaining(self.params_remaining() - 1);
+//     }
+// }
+//
+// impl Default for Status {
+//     fn default() -> Self {
+//         Self(0x80040000)
+//     }
+// }
 
-impl Default for Status {
-    fn default() -> Self {
-        Self(0x80040000)
-    }
-}
+// bitfield::bitfield! {
+//     #[derive(Default, Serialize, Deserialize)]
+//     pub struct Control(u32);
+//     reset, _: 31;
+//     enable_data_in, _: 30;
+//     enable_data_out, _: 29;
+// }
 
-bitfield::bitfield! {
-    #[derive(Default, Serialize, Deserialize)]
-    pub struct Control(u32);
-    reset, _: 31;
-    enable_data_in, _: 30;
-    enable_data_out, _: 29;
-}
+// bitfield::bitfield! {
+//     #[derive(Serialize, Deserialize)]
+//     pub struct CommandWord(u32);
+//     command, _: 31, 29;
+//     // data_out, _: 28, 25;
+//     into Depth, output_depth, _: 28, 27;
+//     output_signed, _: 26;
+//     output_bit15, _: 25;
+//     u16, params_len, _: 15, 0;
+//
+//     into ColorType, color, _: 0, 0;
+//
+// }
 
-bitfield::bitfield! {
-    #[derive(Serialize, Deserialize)]
-    pub struct CommandWord(u32);
-    command, _: 31, 29;
-    // data_out, _: 28, 25;
-    into Depth, output_depth, _: 28, 27;
-    output_signed, _: 26;
-    output_bit15, _: 25;
-    u16, params_len, _: 15, 0;
-
-    into ColorType, color, _: 0, 0;
-
-}
-
-#[derive(Serialize, Deserialize)]
-struct Command {
-    command_type: CommandType,
-    parameters: Vec<u32>,
-}
+// #[derive(Serialize, Deserialize)]
+// struct Command {
+//     command_type: CommandType,
+//     parameters: Vec<u32>,
+// }
 
 #[derive(Debug, Clone, Copy, FromPrimitive, PartialEq, Serialize, Deserialize)]
 #[repr(u32)]
@@ -583,24 +583,24 @@ impl From<Depth> for u32 {
     }
 }
 
-#[derive(Debug, Clone, Copy, FromPrimitive, PartialEq, Serialize, Deserialize)]
-#[repr(u32)]
-enum ColorType {
-    #[default]
-    Luminance = 0,
-    LuminanceAndColor = 1,
-}
+// #[derive(Debug, Clone, Copy, FromPrimitive, PartialEq, Serialize, Deserialize)]
+// #[repr(u32)]
+// enum ColorType {
+//     #[default]
+//     Luminance = 0,
+//     LuminanceAndColor = 1,
+// }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-enum CommandType {
-    SetQuantTable(Color),
-    SetScaleTable,
-    DecodeMacroblock {
-        depth: Depth,
-        is_signed: bool,
-        b15: bool,
-    },
-}
+// #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+// enum CommandType {
+//     SetQuantTable(Color),
+//     SetScaleTable,
+//     DecodeMacroblock {
+//         depth: Depth,
+//         is_signed: bool,
+//         b15: bool,
+//     },
+// }
 
 pub const ZAG_ZIG: [usize; 64] = {
     let mut buf = [0; 64];

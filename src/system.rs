@@ -338,11 +338,11 @@ impl System {
             return self.irqctl.store(offset, value);
         }
         if let Some(_) = map::EXPANSION_1.contains(address) {
-            println!("Unhandled write to expansion_1 register {:x}", addr);
+            log::warn!("Unhandled write to expansion_1 register {:x}", addr);
             return;
         }
         if let Some(_) = map::EXPANSION_2.contains(address) {
-            println!("Unhandled write to expansion_2 register {:x}", addr);
+            log::warn!("Unhandled write to expansion_2 register {:x}", addr);
             return;
         }
         if let Some(offset) = map::SIO2.contains(address) {

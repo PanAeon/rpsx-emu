@@ -141,7 +141,7 @@ impl Image {
         let serial = serial.map(|x| String::from_utf8(x.0.to_vec()).expect("ok"));
 
         if let Some(serial) = &serial {
-            info!("serial number: {}", serial);
+            println!("serial number: {}", serial);
         }
 
         // std::process::exit(0);

@@ -73,7 +73,7 @@ pub struct Image {
     pub cache: Option<CdCache>,
     pub serial: Option<String>,
 }
-
+#[allow(dead_code)]
 impl Image {
     pub fn new(path: String) -> Self {
         // let path = f.unwrap();

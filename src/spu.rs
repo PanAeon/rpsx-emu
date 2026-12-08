@@ -496,8 +496,9 @@ impl Spu {
         let mut mixed_sample_r: i32 = 0;
         let mut mixed_reverb = [0i32;2];
 
+        let cd_volume_matrix = cdrom.spu_volume_matrix();
         let (cd_l, cd_r) = if spu.control.cd_audio_enabled() {
-            cdrom.current_audio_sample()
+            apply_volume_matrix(cdrom.current_audio_sample(), cd_volume_matrix)
         } else 
         { (0_i16, 0_i16) };
 
@@ -994,9 +995,9 @@ pub enum DataTransferType {
     Rep4,
     Rep8,
 }
-pub fn signed4bit(v: u8) -> i32 {
-    i32::from((v as i8) << 4 >> 4)
-}
+// pub fn signed4bit(v: u8) -> i32 {
+//     i32::from((v as i8) << 4 >> 4)
+// }
 fn clamped_i16(a: i32) -> i16 {
     a.clamp(-0x8000, 0x7FFF) as i16
 }
@@ -1340,3 +1341,20 @@ pub const NEG_ADPCM_TABLE: [i32; 5] = [0, 0, -52, -55, -60];
 const fn mul_16(a: i32, b: i32) -> i32 {
     a.saturating_mul(b) >> 15
 }
+// [ cd_l_to_spu_l  cd_r_to_spu_l ] * [ cd_l ] = [ cd_in_l ]
+// [ cd_l_to_spu_r  cd_r_to_spu_r ] * [ cd_r ]   [ cd_in_r ]
+fn apply_volume_matrix(cd_sample: (i16, i16), matrix: [[u8; 2]; 2]) -> (i16, i16) {
+    // TODO maybe not correct saturation behavior?
+    let cd_l = i32::from(cd_sample.0);
+    let cd_r = i32::from(cd_sample.1);
+
+    let matrix = matrix.map(|row| row.map(i32::from));
+
+    let cd_in_l = ((matrix[0][0] * cd_l) >> 7) + ((matrix[0][1] * cd_r) >> 7);
+    let cd_in_r = ((matrix[1][0] * cd_l) >> 7) + ((matrix[1][1] * cd_r) >> 7);
+
+    let cd_in_l = cd_in_l.clamp(i16::MIN.into(), i16::MAX.into()) as i16;
+    let cd_in_r = cd_in_r.clamp(i16::MIN.into(), i16::MAX.into()) as i16;
+    (cd_in_l, cd_in_r)
+}
+

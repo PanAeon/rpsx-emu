@@ -1,4 +1,4 @@
-use std::{any::Any, collections::VecDeque, fs::File};
+use std::{any::Any, collections::VecDeque};
 
 use arrayvec::ArrayVec;
 use gilrs::{
@@ -1346,7 +1346,7 @@ impl Controller for Dualshock {
                 }
             }
             DualshockCommand::Command47 => {
-                if (self.cmd_step == 2 && data != 0x00) {
+                if self.cmd_step == 2 && data != 0x00 {
                     self.tx_buffer[2] = 0x00;
                     self.tx_buffer[3] = 0x00;
                     self.tx_buffer[4] = 0x00;
@@ -1355,15 +1355,15 @@ impl Controller for Dualshock {
             }
             DualshockCommand::SetAnalogueMode => {
                 if self.cmd_step == 2 {
-                    println!("analog mode val 0x{:02x}", data);
+                    // println!("analog mode val 0x{:02x}", data);
 
-                    if (data == 0x00 || data == 0x01) {
-                        self.set_analog_mode((data == 0x01));
+                    if data == 0x00 || data == 0x01 {
+                        self.set_analog_mode(data == 0x01);
                     }
                 } else if self.cmd_step == 3 {
-                    println!("analog mode lock 0x{:02x}", data);
-                    if (data == 0x02 || data == 0x03) {
-                        self.analog_locked = (data == 0x03);
+                    // println!("analog mode lock 0x{:02x}", data);
+                    if data == 0x02 || data == 0x03 {
+                        self.analog_locked = data == 0x03;
                     }
                 }
             }

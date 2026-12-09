@@ -238,8 +238,13 @@ impl System {
             return T::from_u32(!0);
         }
         if let Some(offset) = map::MEM_CTRL.contains(address) {
-            println!("Unhandled read from memctrl register {:x}", offset);
-            return T::from_u32(0xFF);
+            if T::width() != AccessWidth::Word {
+                panic!("Unhandled memctrl access {:?}", T::width());
+            }
+            let index = (offset >> 2) as usize;
+            return T::from_u32(self.memctrl[index]);
+            // println!("Unhandled read from memctrl register {:x}", offset);
+            // return T::from_u32(0xFF);
         }
         if let Some(_) = map::RAM_SIZE.contains(address) {
             return T::from_u32(0x00000B88);
@@ -308,6 +313,9 @@ impl System {
             return self.mdec.store(offset, value);
         }
         if let Some(offset) = map::MEM_CTRL.contains(address) {
+            if T::width() != AccessWidth::Word {
+                panic!("Unhandled memctrl access {:?}", T::width());
+            }
             let val = value.as_u32();
             match offset {
                 0 => {
@@ -322,6 +330,8 @@ impl System {
                 }
                 _ => {}
             }
+            let index = (offset >> 2) as usize;
+            self.memctrl[index] = val;
             return; //println!("Unhandled write to MEM_CTRL register");
         }
         if let Some(_) = map::RAM_SIZE.contains(address) {

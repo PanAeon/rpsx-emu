@@ -64,8 +64,8 @@ impl CDRom {
         self.int3(&[stat!(self)]);
 
         // Executing GetStat clears the shell opened bit
-        // TODO does there need to be a delay before closing the shell on disc change?
-        self.shell_opened = false;
+        // TODO: does there need to be a delay before closing the shell on disc change?
+        // self.shell_opened = false;
 
         CommandState::Idle
     }

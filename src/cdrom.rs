@@ -1106,7 +1106,19 @@ impl CDRom {
         self.drive_state = DriveState::Stopped;
 
         self.int5(&[stat!(self), status::SHELL_OPENED]);
+        // self.drive_state = DriveState::SpinningUp { cycles_remaining: SPIN_UP_CYCLES, next:  SpinUpNextState::Pause};
     }
+
+    pub fn close_tray(&mut self) {
+        self.shell_opened = false;
+        self.drive_state = DriveState::SpinningUp { cycles_remaining: SPIN_UP_CYCLES, next:  SpinUpNextState::Pause};
+        // self.int5(&[stat!(self), self.read_status_register()]);
+    }
+    // pub fn open_tray(&mut self) {
+    //     self.shell_opened = true;
+    //     self.drive_state = DriveState::Stopped;
+    //     self.int5(&[stat!(self), status::SHELL_OPENED]);
+    // }
 }
 
 fn bcd_to_binary(value: u8) -> u8 {

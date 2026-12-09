@@ -24,6 +24,7 @@ in pkgs.mkShell {
   nativeBuildInputs = with pkgs; [
     pkg-config
     rustPlatform.bindgenHook
+    zenity
     # wgsl-analyzer
     # cargo
     # rustc

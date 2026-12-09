@@ -1988,6 +1988,34 @@ impl State {
                 let buttons = self.system.sio.gamepad1.get_buttons();
                 self.system.sio.gamepad1.set_buttons(buttons | (1 << 3));
             }
+            (KeyCode::KeyY, false) => {
+                use std::process::Command;
+                let output = Command::new("zenity")
+                    .args(["--file-selection"])
+                    .output()
+                    .expect("ok");
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let stdout = stdout.trim_end();
+                let stderr = String::from_utf8_lossy(&output.stderr);
+
+                if output.status.success() {
+                    println!("Output:\n{}", stdout);
+                    let disc = Some(Image::new(stdout.to_string()));
+                    self.system.cdrom.change_disc(disc);
+                } else {
+                    eprintln!(
+                        "Command failed (exit code {:?}):\n{}",
+                        output.status.code(),
+                        stderr
+                    );
+                }
+            }
+            (KeyCode::KeyU, false) => {
+                self.system.cdrom.close_tray();
+            }
+            // (KeyCode::KeyI, false) => {
+            //     self.system.cdrom.open_tray();
+            // }
             // (KeyCode::ArrowRight, true) => self.game_state.camera_pos.0 += 33.0,
             // (KeyCode::ArrowLeft, true) => if self.game_state.camera_pos.0 >= 33.0 {self.game_state.camera_pos.0 -= 33.0 },
             // (KeyCode::ArrowUp, true) => if self.game_state.camera_pos.1 >= 33.0  {self.game_state.camera_pos.1 -= 33.0},
@@ -2578,7 +2606,7 @@ impl ApplicationHandler<State> for App {
 pub fn run(cli: Cli) -> anyhow::Result<()> {
     env_logger::Builder::new()
         .filter_level(LevelFilter::Warn)
-        // .filter_module("rpsx_emu::cdrom", LevelFilter::Info)
+        // .filter_module("rpsx_emu::cdrom", LevelFilter::Debug)
         // .filter_module("rpsx_emu::mdec", LevelFilter::Trace)
         // .filter_module("rpsx_emu::dma", LevelFilter::Debug)
         .init();
